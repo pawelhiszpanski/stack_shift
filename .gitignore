@@ -1,0 +1,12 @@
+/build*/
+/out/
+/.vs/
+*.user
+*.log
+*.suo
+*.obj
+*.pdb
+*.exe
+*.ilk
+/*.png
+/CMakeUserPresets.json
