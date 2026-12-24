@@ -68,6 +68,8 @@ struct Engine {
     std::vector<Job> jobs;
     int tick=0, shifts=0, served=0, conflicts=0;
     bool avoidConflicts=true;
+    bool automatic=false;
+    int popularProduct() const { return 1+(tick/200)%8; }
     std::set<int> reserved,incoming;
     explicit Engine(World initial={},int count=2,int workers=2);
     int available(int product) const;
@@ -83,6 +85,9 @@ struct Engine {
     void advance();
     bool idle() const;
 private:
+    void generateWork();
+    int nextEvent=0;
+    std::mt19937 demand{8128};
     void commit(Job job,Plan plan);
     std::shared_ptr<Pool> pool;
     int nextBin=1;

@@ -414,7 +414,36 @@ void Engine::commit(Job j,Plan best) {
 bool Engine::idle() const {
     return std::all_of(jobs.begin(),jobs.end(),[](auto& j){return j.done>=0;});
 }
+void Engine::generateWork() {
+    if(tick<nextEvent) return;
+    int pending=0;
+    for(auto& bot:bots) if(!bot.plan.path.empty()) ++pending;
+    if(pending&&std::count_if(jobs.begin(),jobs.end(),[](auto& j){return j.done<0;})>=int(bots.size())+1) return;
+    nextEvent=tick+10+int(demand()%9);
+    // Alternate demand and replenishment around the initial fill level.
+    int target=world.w*world.h*world.depth*2/3;
+    int projected=int(world.contents.size()-reserved.size());
+    if(projected<target) {
+        int sku=1,lowest=100000;
+        int stock[9]={};
+        for(auto [bin,p]:world.contents) if(p>=1&&p<=8&&!reserved.contains(bin)) ++stock[p];
+        for(int p=1;p<=8;++p) {
+            int score=stock[p]-(p==popularProduct()?2:0);
+            if(score<lowest) { lowest=score; sku=p; }
+        }
+        std::vector<int> free;
+        for(int c=world.w;c<world.w*(world.h+1);++c)
+            if(freeSlots(c)>0) free.push_back(c);
+        if(!free.empty()) {
+            int cell=free[demand()%free.size()];
+            if(receive(sku,cell,nextLevel(cell))) return;
+        }
+    }
+    int first=demand()%2?popularProduct():1+int(demand()%8);
+    for(int i=0;i<8;++i) if(order(1+(first-1+i)%8)) return;
+}
 void Engine::advance() {
+    if(automatic) generateWork();
     ++tick;
     for(auto& b:bots) {
         if(b.plan.path.empty()) continue;

@@ -115,7 +115,7 @@ struct Demo {
         Vector3 target={c*span*zoom*.223f,-height*.42f,-s*span*zoom*.223f};
         Camera3D cam{Vector3Add(target,{s*48,42,c*48}),target,{0,1,0},span*zoom,CAMERA_ORTHOGRAPHIC};
         auto project=[&](Vector3 p){return GetWorldToScreenEx(p,cam,W,H);};
-        bool inside=mouse.x<1028&&mouse.y>94&&mouse.y<742;
+        bool inside=mouse.x<1028&&mouse.y>94&&mouse.y<742&&!(mouse.x>775&&mouse.y<196);
         if(inside) {
             if(IsMouseButtonDown(MOUSE_RIGHT_BUTTON)) angle+=GetMouseDelta().x*.007f/scale;
             zoom=std::clamp(zoom-GetMouseWheelMove()*.08f,.65f,1.35f);
@@ -505,6 +505,11 @@ struct Demo {
             reset(mode,w.w,w.h,w.depth);
 
         seedControls();
+        if(button(e.automatic?"Auto: włączone":"Auto: wyłączone",789,110,218,43,e.automatic)) {
+            e.automatic=!e.automatic;
+            if(e.automatic) paused=false;
+        }
+        if(e.automatic) label("Popyt: "+name(e.popularProduct()),797,161,18,mint,true);
         label("MAGAZYN   /   "+to_string(w.w)+" × "+to_string(w.h)+" × "+to_string(w.depth),32,116,18,muted,true);
         label("Wydano   "+to_string(e.served)+" / "+to_string(e.served+e.reserved.size())+"      Przełożenia   "+to_string(e.shifts),32,145,22,ink,true);
         DrawCircle(40,195,7,pink);
@@ -670,6 +675,7 @@ int main(int argc,char** argv) try {
                 case 231: case 235: mouse={1120,135}; break;
                 case 232: mouse={1290,345}; break;
                 case 233: case 234: mouse={1100,398}; break;
+                case 237: case 259: mouse={882,129}; break;
             }
             if((testFrame>=177&&testFrame<=186)||testFrame==188||testFrame==189) mouse={1150,398};
             click=mouse.x>=0&&!wheel&&(testFrame<195||testFrame>197);
@@ -772,6 +778,9 @@ int main(int argc,char** argv) try {
                 ImageFlipVertical(&image);
                 ExportImage(image,"routing.png");
                 UnloadImage(image);
+            }
+            if(testFrame==259) {
+                if(demo.e.automatic||demo.e.jobs.size()<3) return 35;
                 break;
             }
         }
@@ -779,7 +788,7 @@ int main(int argc,char** argv) try {
     UnloadRenderTexture(canvas);
     UnloadFont(normal); UnloadFont(bold);
     CloseWindow();
-    return smoke&&testFrame!=236;
+    return smoke&&testFrame!=259;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<"\nStackShift.exe [width(5-26) height(5-26) depth(4-20)]\n";
     return 2;

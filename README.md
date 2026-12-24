@@ -35,6 +35,12 @@ Pop-Location
 
 Wymiary X i Y przyjmują wartości 5–26, głębokość 4–20. Do samego silnika i konsoli można dodać przy konfiguracji `-DSTACKSHIFT_GUI=OFF` i pominąć pobieranie raylib.
 
+## Automatyczna symulacja
+
+Kliknij **Auto: wyłączone** nad mapą. Roboty ruszą, a silnik co 10–18 kroków spróbuje dodać zlecenie. Gdy kolejka ma już o jedno zadanie więcej niż jest robotów, generator poczeka. Co 200 kroków zmienia się popularny produkt. Gdy przewidywany zapas spadnie poniżej dwóch trzecich pojemności, system zamawia dostawę, preferując produkty z małym zapasem i wyższym popytem. Miejsce dostawy jest losowane spośród dostępnych stosów.
+
+Możesz dodawać własne zlecenia, zmieniać prędkość i używać pauzy. Wyłączenie Auto zatrzymuje generator, a roboty kończą przydzielone zadania. Restart wyłącza Auto. Testy obejmują 1200 kroków dla jednego i dwóch robotów.
+
 ## Losowanie planszy
 
 Przy starcie program losuje [układ planszy](docs/seed.png). Losowane są wysokości stosów i rozmieszczenie pojemników, a liczba sztuk każdego produktu pozostaje taka sama. Kliknij pole **Seed**, wpisz od 1 do 9 cyfr i zatwierdź przez **Wczytaj** lub Enter. **Losuj** wybiera nowy seed. **Demo** (seed 0) przywraca stały układ z przykładów poniżej.
@@ -119,10 +125,3 @@ Wyniki opisują ten konkretny strumień zamówień.
 [tests.cpp](tests.cpp) kontroluje m.in. kompletność inwentarza w każdym kroku, zamówienie podczas przekładania, wydanie całego zapasu i odmowę sprzedaży ponad stan, dziewięć przeszkód nad towarem, brak miejsca, konflikt C2, przecięcia tras, zamianę miejsc, zajęte pole i identyczny przebieg przy 1, 2 i 4 wątkach. Test okna sprawdza również obsługę pauzy, kroku, składania zleceń podczas jazdy i restartu. Workflow Windows buduje aplikację i uruchamia testy konsolowe.
 
 Planista wybiera najkrótszy czas spośród sprawdzonych planów dla pojedynczego zamówienia. W trybie optymalizacji uwzględnia terminy zwolnienia kolumn i korzysta z Space-Time A* przy konfliktach trasy. Przeszkody odkłada zachłannie do pobliskich stosów. Nie szuka globalnego optimum dla całej kolejki. Blokada kolumn do końca kursu jest zachowawcza. Gdy nie powstanie wykonalny plan, silnik odrzuca zlecenie. Zapas wraca przy restarcie. Model pomija transport zewnętrzny do stanowiska przyjęcia, awarie, baterie, przyspieszenie i wpływ głębokości na czas podnoszenia.
-
-
-
-
-
-
-

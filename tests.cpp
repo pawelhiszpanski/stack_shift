@@ -93,6 +93,17 @@ static void checkRouting() {
              <<", detour "<<detour.cost.eta<<"\n";
 }
 int main() {
+    for(int count:{1,2}) {
+        Engine autoRun(World(5,5,4,7821),count);
+        autoRun.automatic=true;
+        for(int t=0;t<1200;++t) autoRun.advance();
+        autoRun.automatic=false;
+        auto size=autoRun.jobs.size();
+        run(autoRun);
+        CHECK(autoRun.jobs.size()==size&&autoRun.served>10&&size>autoRun.served);
+        CHECK(inventory(autoRun).size()==autoRun.world.contents.size());
+        std::cout<<"Auto "<<count<<" robots: "<<autoRun.served<<" orders, "<<size-autoRun.served<<" deliveries\n";
+    }
     checkRouting();
     for(int a=1;a<=8;++a) for(int b=1;b<=8;++b) {
         Engine traffic;
