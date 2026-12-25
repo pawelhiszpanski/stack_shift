@@ -119,7 +119,7 @@ string state(const Robot& b, const World& w)
     }
     if (b.job < 0)
     {
-        return "Gotowy";
+        return b.cell == b.home ? "Gotowy" : "Przejście do kolejnego zadania";
     }
     auto s = b.plan.path.front();
     if (s.action == Pickup)
@@ -141,8 +141,15 @@ string state(const Robot& b, const World& w)
     return b.cargo ? "Wiezie / " + name(w.contents.at(b.cargo)) : "Przejazd";
 }
 
+} // namespace
+
+#include "dashboard.hpp"
+
+namespace
+{
 struct Demo
 {
+    Dashboard stats;
     Engine e;
     int mode = 1, product = 1, selected = 11, speed = 1;
     int focus = -1;
@@ -173,6 +180,8 @@ struct Demo
 
     void reset(int m, int width = 5, int height = 5, int depth = 4)
     {
+        stats.result.reset();
+        stats.notice.clear();
         mode = m;
         e = Engine(World(width, height, depth, seed), m == 0 ? 1 : 2);
         pickLevel = 0;
@@ -212,7 +221,7 @@ struct Demo
             return GetWorldToScreenEx(p, cam, W, H);
         };
         bool inside =
-            mouse.x < 1028 && mouse.y > 94 && mouse.y < 742 && !(mouse.x > 775 && mouse.y < 196);
+            mouse.x < 1028 && mouse.y > 94 && mouse.y < 742 && !(mouse.x > 775 && mouse.y < 258);
         if (inside)
         {
             if (IsMouseButtonDown(MOUSE_RIGHT_BUTTON))
@@ -928,6 +937,10 @@ struct Demo
         }
 
         seedControls();
+        if (button("Analityka", 789, 200, 218, 43))
+        {
+            stats.open = true;
+        }
         if (button(e.automatic ? "Auto: włączone" : "Auto: wyłączone", 789, 110, 218, 43,
                    e.automatic))
         {
@@ -975,7 +988,7 @@ struct Demo
             rect(x, 796, 480, 80, panel);
             rect(x + 15, 812, 50, 48, tint(i));
             label("R" + to_string(i + 1), x + 26, 821, 22, bg, true);
-            string title = "Baza";
+            string title = b.cell == b.home ? "Baza" : "W trasie";
             if (b.job >= 0)
             {
                 auto j = e.jobs[b.job];
@@ -1322,6 +1335,21 @@ try
             case 259:
                 mouse = {882, 129};
                 break;
+            case 260:
+                mouse = {876, 222};
+                break;
+            case 262:
+                mouse = {490, 45};
+                break;
+            case 263:
+                mouse = {926, 176};
+                break;
+            case 265:
+                mouse = {1180, 173};
+                break;
+            case 266:
+                mouse = {1190, 43};
+                break;
             }
             if ((testFrame >= 177 && testFrame <= 186) || testFrame == 188 || testFrame == 189)
             {
@@ -1340,11 +1368,18 @@ try
         }
         BeginTextureMode(canvas);
         ClearBackground(bg);
-        BeginScissorMode(0, 92, 1028, 700);
-        demo.scene(scale);
-        EndScissorMode();
-        demo.ui(smoke ? 1.f : GetFrameTime(), wheel);
-        demo.tooltip();
+        if (demo.stats.open)
+        {
+            demo.stats.draw(demo.e, demo.seed, demo.paused);
+        }
+        else
+        {
+            BeginScissorMode(0, 92, 1028, 700);
+            demo.scene(scale);
+            EndScissorMode();
+            demo.ui(smoke ? 1.f : GetFrameTime(), wheel);
+            demo.tooltip();
+        }
         EndTextureMode();
         BeginDrawing();
         ClearBackground(bg);
@@ -1569,6 +1604,32 @@ try
                 {
                     return 35;
                 }
+            }
+            if (testFrame == 263 && demo.stats.task.valid())
+            {
+                demo.stats.task.wait();
+            }
+            if (testFrame == 261 || testFrame == 264)
+            {
+                if (!demo.stats.open || (testFrame == 264 && !demo.stats.result))
+                {
+                    return 36;
+                }
+                auto image = LoadImageFromTexture(canvas.texture);
+                ImageFlipVertical(&image);
+                ExportImage(image, testFrame == 261 ? "stats.png" : "benchmark.png");
+                UnloadImage(image);
+            }
+            if (testFrame == 265 && demo.stats.notice.find("Zapisano") != 0)
+            {
+                return 37;
+            }
+            if (testFrame == 266)
+            {
+                if (demo.stats.open)
+                {
+                    return 38;
+                }
                 break;
             }
         }
@@ -1577,7 +1638,7 @@ try
     UnloadFont(normal);
     UnloadFont(bold);
     CloseWindow();
-    return smoke && testFrame != 259;
+    return smoke && testFrame != 266;
 }
 catch (const std::exception& error)
 {

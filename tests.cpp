@@ -1,4 +1,6 @@
 #include "sim.hpp"
+#include "analytics.hpp"
+#include <sstream>
 #include <iostream>
 #include <set>
 using namespace shift;
@@ -145,6 +147,26 @@ static void checkRouting()
 
 int main()
 {
+    auto report = benchmark({7821, 5, 5, 4, 50, 12, 600});
+    auto replay = benchmark(report.config);
+    CHECK(report.demand == replay.demand);
+    for (int i = 0; i < 3; ++i)
+    {
+        const auto& row = report.rows[i];
+        CHECK(row.issued == 50 && row.latest <= row.ticks && row.utilization > 0 &&
+              row.utilization <= 100);
+        CHECK(row.deliveryTimes == replay.rows[i].deliveryTimes);
+        std::cout << "Mode " << i << " mean " << row.mean << " last " << row.latest << std::endl;
+    }
+    std::ostringstream csv;
+    exportCsv(csv, report);
+    CHECK(csv.str().find("dual_optimized") != std::string::npos);
+    Engine sample;
+    CHECK(sample.order(8));
+    run(sample);
+    auto metrics = measure(sample);
+    CHECK(metrics.mean == 16 && metrics.issued == 1 && metrics.received == 0);
+    CHECK(sample.bots[0].activity.service == 5 && sample.bots[0].activity.handling == 3);
     for (int count : {1, 2})
     {
         Engine autoRun(World(5, 5, 4, 7821), count);
@@ -262,6 +284,37 @@ int main()
         run(traffic);
         CHECK(traffic.served == 2);
     }
+    for (bool optimize : {false, true})
+    {
+        for (bool returning : {false, true})
+        {
+            Engine chain({}, 1);
+            chain.avoidConflicts = optimize;
+            CHECK(chain.order(8));
+            int handoff = chain.jobs.front().decision.eta;
+            if (returning)
+            {
+                ++handoff;
+                while (chain.tick < handoff)
+                {
+                    chain.advance();
+                }
+            }
+            CHECK(chain.order(7));
+            CHECK(chain.jobs.front().finish == handoff);
+            CHECK(chain.bots.front().plan.path[handoff - chain.tick].job == 1);
+            run(chain);
+            CHECK(chain.served == 2 && chain.jobs.front().done == handoff);
+            CHECK(chain.bots.front().cell == chain.bots.front().home);
+        }
+    }
+    Engine handover({}, 1);
+    CHECK(handover.receive(1, 12, 3));
+    handover.advance();
+    CHECK(handover.skipReceiving(0));
+    CHECK(handover.order(1));
+    CHECK(handover.jobs.back().decision.drive == 0);
+    run(handover);
     Engine single({}, 1);
     single.avoidConflicts = false;
     single.order(1);

@@ -166,10 +166,11 @@ public:
 
 // Private docks and the port have only one link to the storage grid.
 static Plan propose(
-    const World& world, int home, Job job, const std::map<int, int>& release, int start)
+    const World& world, const Robot& bot, Job job, const std::map<int, int>& release, int start)
 {
     Plan p;
-    int pos = home, w = world.w, src = job.inbound() ? job.destination : world.source(job.bin);
+    int pos = bot.positionAfter(start), home = bot.home, w = world.w;
+    int src = job.inbound() ? job.destination : world.source(job.bin);
     if (src < 0)
     {
         return p;
@@ -226,7 +227,7 @@ static Plan propose(
         return p;
     }
     auto stack = world.stacks[src];
-    cost.drive = std::abs(home % w - src % w) + src / w;
+    cost.drive = std::abs(pos % w - src % w) + std::abs(pos / w - src / w);
     while (stack.back() != job.bin)
     {
         int dest = -1, best = 10000;
@@ -290,17 +291,43 @@ struct Schedule
 {
     World final;
     std::vector<Robot> bots;
-    std::map<int, int> release;
+    std::vector<std::map<int, int>> releases;
+    std::vector<int> readyAt;
 
     Schedule(const Engine& e) : final(e.world), bots(e.bots)
     {
+        releases.resize(bots.size());
+        for (const auto& bot : bots)
+        {
+            const auto& path = bot.plan.path;
+            int cut = int(path.size());
+            // Only the last empty return is replaceable. All handling and
+            // previously promised arrival times stay committed.
+            if (!path.empty() && !e.jobs[path.back().job].prep)
+            {
+                while (cut > 0 && path[cut - 1].job == path.back().job &&
+                       (path[cut - 1].action == Move || path[cut - 1].action == Wait))
+                {
+                    --cut;
+                }
+            }
+            readyAt.push_back(cut);
+        }
         for (auto& j : e.jobs)
         {
             if (j.done < 0)
             {
                 for (auto [cell, n] : j.slots)
                 {
-                    release[cell] = std::max(release[cell], j.finish - e.tick);
+                    for (int i = 0; i < int(bots.size()); ++i)
+                    {
+                        int end = j.finish - e.tick;
+                        if (j.owner == i)
+                        {
+                            end = std::min(end, readyAt[i]);
+                        }
+                        releases[i][cell] = std::max(releases[i][cell], end);
+                    }
                 }
             }
         }
@@ -350,7 +377,7 @@ struct Schedule
             if (i != robot)
             {
                 auto& q = bots[i].plan.path;
-                int a = bots[robot].home;
+                int a = bots[robot].positionAfter(start);
                 for (size_t k = 0; k < plan.path.size() && start + k < q.size(); ++k)
                 {
                     size_t t = start + k;
@@ -375,9 +402,14 @@ struct Schedule
             return {};
         }
         auto& b = bots[robot];
-        int ready = int(b.plan.path.size());
+        const auto& release = releases[robot];
+        int ready = readyAt[robot];
         int earliest = std::max(ready, release.contains(src) ? release.at(src) : 0);
         std::set<int> starts{earliest};
+        if (earliest < int(b.plan.path.size()))
+        {
+            starts.insert(int(b.plan.path.size()));
+        }
         for (auto [c, end] : release)
         {
             if (end > earliest)
@@ -392,7 +424,7 @@ struct Schedule
             {
                 break;
             }
-            Plan p = propose(final, b.home, job, release, start);
+            Plan p = propose(final, b, job, release, start);
             if (p.slots.empty())
             {
                 continue;
@@ -408,6 +440,10 @@ struct Schedule
             }
             else
             {
+                if (start < int(b.plan.path.size()) && overlaps(robot, p, start))
+                {
+                    continue;
+                }
                 while (overlaps(robot, p, p.start))
                 {
                     ++p.start;
@@ -724,7 +760,8 @@ bool Engine::order(int product, bool prep)
     }
     for (auto [cell, n] : best.slots)
     {
-        if (snapshot->release.contains(cell) && snapshot->release.at(cell) > depart)
+        const auto& release = snapshot->releases[robot];
+        if (release.contains(cell) && release.at(cell) > depart)
         {
             return false;
         }
@@ -753,6 +790,19 @@ void Engine::commit(Job j, Plan best)
         j.done = tick;
         jobs.push_back(j);
         return;
+    }
+    if (depart < int(b.plan.path.size()))
+    {
+        int previous = b.plan.path.back().job;
+        b.plan.path.resize(depart);
+        jobs[previous].finish = tick + depart;
+        if (depart == 0)
+        {
+            jobs[previous].done = tick;
+            b.job = -1;
+            b.reason.clear();
+            b.plan.slots.clear();
+        }
     }
     if (depart > int(b.plan.path.size()) || best.cost.routeWait || best.cost.extraMoves ||
         best.cost.returnDelay)
@@ -867,6 +917,23 @@ void Engine::advance()
             continue;
         }
         auto s = b.plan.path.front();
+        switch (s.action)
+        {
+        case Move:
+            ++b.activity.travel;
+            break;
+        case Wait:
+            ++b.activity.waiting;
+            break;
+        case Serve:
+            ++b.activity.service;
+            break;
+        case Lift:
+        case Drop:
+        case Pickup:
+            ++b.activity.handling;
+            break;
+        }
         b.job = s.job;
         auto& j = jobs[b.job];
         b.plan.slots = j.slots;

@@ -35,6 +35,16 @@ Pop-Location
 
 Wymiary X i Y przyjmują wartości 5–26, głębokość 4–20. Do samego silnika i konsoli można dodać przy konfiguracji `-DSTACKSHIFT_GUI=OFF` i pominąć pobieranie raylib.
 
+## Analityka
+
+Kliknij **Analityka** pod przyciskiem Auto. [Statystyki](docs/stats.png) pokazują bieżącą sesję. Symulacja działa dalej, chyba że włączysz pauzę. Wykorzystanie to procent czasu spędzony na jeździe, pracy chwytaka i wydawaniu. Postoje oznaczają zaplanowane czekanie, a bezczynność oznacza brak zadania. Plany A* to liczba przydzielonych tras obliczonych przez Space-Time A*, nie liczba kolizji.
+
+W zakładce **Porównanie** klikaj liczby, aby ustawić 10, 25 lub 50 zamówień, odstęp 4, 8 lub 12 kroków oraz pomiar po 600, 1200 lub 2400 krokach. Wybierz **Uruchom test**. Trzy osobne symulacje działają w tle na kopiach układu początkowego wyznaczonego przez seed i wymiary. Losowanie bez zwracania daje identyczne produkty i chwile zamówień w każdym trybie. Test pomija późniejsze dostawy i ręczne zmiany magazynu.
+
+![Porównanie trzech trybów](docs/benchmark.png)
+
+Wykres liczy wydania do wybranego kroku. Tabela obejmuje pełną kolejkę. Średni i maksymalny czas liczymy od wpływu zamówienia do wydania. Dystans i wykorzystanie uwzględniają powroty do baz. **Eksport CSV** zapisuje wyniki obok programu. Aby odtworzyć przykład, wybierz Demo, 25 zamówień co 8 kroków i pomiar w kroku 600. W tym teście średnia dla dwóch robotów spadła ze 113,08 do 23,28 kroku po włączeniu optymalizacji.
+
 ## Automatyczna symulacja
 
 Kliknij **Auto: wyłączone** nad mapą. Roboty ruszą, a silnik co 10–18 kroków spróbuje dodać zlecenie. Gdy kolejka ma już o jedno zadanie więcej niż jest robotów, generator poczeka. Co 200 kroków zmienia się popularny produkt. Gdy przewidywany zapas spadnie poniżej dwóch trzecich pojemności, system zamawia dostawę, preferując produkty z małym zapasem i wyższym popytem. Miejsce dostawy jest losowane spośród dostępnych stosów.
@@ -77,7 +87,7 @@ Na pauzie dostawa czeka na **Start** lub **Krok**. Niebieskie [stanowisko przyj�
 
 Na początku każdy z 67 pojemników mieści jedną sztukę z katalogu. Numer pojemnika jest stały. Kliknij pole na szynach, żeby zobaczyć zawartość stosu od dna (1) do góry. Pomarańczowe pojemniki zawierają wybrany produkt, różowe są zarezerwowane, niebieskie zawierają pozostałe towary. Ramki miętowa i fioletowa wskazują źródła zleceń R1 i R2.
 
-Liczby przy produktach podają dostępne sztuki. Zatwierdzenie zamówienia rezerwuje konkretną sztukę także na pauzie. Po zarezerwowaniu dziewięciu latarek dziesiątej nie da się zamówić. Przełożenie przenosi zawartość razem z pojemnikiem. Na końcu obsługi produkt i pojemnik opuszczają magazyn. Status Wydano oznacza zakończenie obsługi, Gotowe obejmuje też samodzielny powrót robota do bazy.
+Liczby przy produktach podają dostępne sztuki. Zatwierdzenie zamówienia rezerwuje konkretną sztukę także na pauzie. Po zarezerwowaniu dziewięciu latarek dziesiątej nie da się zamówić. Przełożenie przenosi zawartość razem z pojemnikiem. Na końcu obsługi produkt i pojemnik opuszczają magazyn. Status Wydano oznacza zakończenie obsługi, Gotowe oznacza zakończenie trasy przypisanej do zadania.
 
 | Sterowanie | Działanie |
 | --- | --- |
@@ -99,8 +109,8 @@ Dolnym ograniczeniem czasu jest suma odległości Manhattan między pozostałymi
 ## Silnik i rezerwacje
 
 - [sim.hpp](sim.hpp) i [sim.cpp](sim.cpp) definiują stan. Jeden krok kosztuje przejazd o jedno pole, trzy kroki kosztuje każda operacja chwytaka, pięć kroków zajmuje wydanie. [main.cpp](main.cpp) interpoluje ruchy i przekazuje polecenia.
-- [sim.cpp](sim.cpp) tworzy migawkę zatwierdzonych tras i oblicza końcowy układ stosów oraz chwile ich zwolnienia. Zajęty robot może zacząć następne zlecenie po powrocie do bazy. Pula wątków dostaje osobne zadanie dla każdej pary robot i dostępny egzemplarz, również gdy egzemplarz jest właśnie przekładany.
-- Koszt obejmuje oczekiwanie od złożenia zamówienia, dojazd, usunięcie przeszkód wraz z powrotami, pobranie, transport i obsługę stanowiska. Powrót do bazy obciąża dostępność robota przy kolejnych zleceniach. Przy równym czasie rozstrzygają liczba przełożeń, czekanie, numer robota i numer pojemnika. Punktem odniesienia jest najkrótszy dojazd od bazy, przy remisach najlepszy czas wydania.
+- [sim.cpp](sim.cpp) tworzy migawkę zatwierdzonych tras i oblicza końcowy układ stosów oraz chwile ich zwolnienia. Po wydaniu lub odłożeniu dostawy robot może ruszyć prosto do następnego zadania. Nowe zlecenie może też przerwać trwający powrót. Planista zachowuje powrót do bazy, gdy brakuje kolejnego zadania lub bezpieczne połączenie tras nie daje korzyści. Pula wątków dostaje osobne zadanie dla każdej pary robot i dostępny egzemplarz, również gdy egzemplarz jest właśnie przekładany.
+- Koszt obejmuje oczekiwanie od złożenia zamówienia, dojazd, usunięcie przeszkód wraz z powrotami, pobranie, transport i obsługę stanowiska. Przy łączeniu tras liczy się dojazd z miejsca zakończenia poprzedniej operacji. Przy równym czasie rozstrzygają liczba przełożeń, czekanie, numer robota i numer pojemnika. Punktem odniesienia jest najkrótszy dojazd, przy remisach najlepszy czas wydania.
 - Dyspozytor sprawdza zapas, rezerwacje, pojemność i trasę przed przyjęciem planu. Przetwarza zamówienia po kolei, bez zmieniania przyjętych wcześniej planów. Czas na panelu opisuje całą realizację, nie odlicza pozostałych kroków.
 - Plan zawiera liczbę potrzebnych miejsc w każdej zablokowanej kolumnie i sekwencję pól. Indeks 0 oznacza następny krok. Kolejne pozycje wyznaczają odcinki. Dyspozytor wyklucza zajęcie tego samego pola oraz przejazd po tej samej krawędzi w przeciwnych kierunkach. Operacje chwytaka i wydanie utrzymują pole przez cały czas obsługi. Stanowisko jest osobnym polem poza siatką.
 - W trybie bez optymalizacji konflikt trasy przesuwa wyjazd z prywatnej bazy do pierwszego bezpiecznego terminu. Cały zatwierdzony plan trafia do robota jednym przypisaniem. Pozostałe roboty widzą wszystkie jego rezerwacje. Dopiero po zatwierdzeniach silnik wykonuje krok.
@@ -113,10 +123,10 @@ Oba warianty zaczynają z kopią tego samego magazynu. Od kroku 100 co 18 krokó
 
 | Prognoza | Strategia | Średnia | Maksimum | Przełożenia (w tym przed szczytem) | Ostatnie wydanie od szczytu |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Trafna | Reaktywna | 26,0 | 36 | 5 (0) | 108 |
-| Trafna | Z prognozą | 24,4 | 36 | 5 (1) | 108 |
-| Nietrafna | Reaktywna | 26,4 | 38 | 5 (0) | 110 |
-| Nietrafna | Z prognozą | 28,0 | 46 | 7 (1) | 118 |
+| Trafna | Reaktywna | 24,4 | 32 | 5 (0) | 104 |
+| Trafna | Z prognozą | 21,6 | 30 | 5 (1) | 102 |
+| Nietrafna | Reaktywna | 21,6 | 26 | 5 (0) | 98 |
+| Nietrafna | Z prognozą | 24,4 | 36 | 7 (1) | 108 |
 
 Wyniki opisują ten konkretny strumień zamówień.
 

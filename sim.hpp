@@ -112,12 +112,35 @@ struct Plan
 
 struct Robot
 {
+    struct Activity
+    {
+        int travel = 0;
+        int handling = 0;
+        int service = 0;
+        int waiting = 0;
+
+        int active() const
+        {
+            return travel + handling + service;
+        }
+    };
+
     int cell;
     int home;
     int cargo = 0;
     int job = -1;
     Plan plan;
     std::string reason;
+    Activity activity;
+
+    int positionAfter(int ticks) const
+    {
+        if (ticks == 0)
+        {
+            return cell;
+        }
+        return ticks <= int(plan.path.size()) ? plan.path[ticks - 1].cell : home;
+    }
 };
 
 bool collision(int from, int to, int otherFrom, int otherTo);

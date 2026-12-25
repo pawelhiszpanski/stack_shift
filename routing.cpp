@@ -58,7 +58,8 @@ bool spaceTimeRoute(Plan& plan,
         }
     }
     const int back = distance(tasks.back().cell, home);
-    const int minimum = distance(home, tasks.front().cell) + tail.front();
+    const int origin = bots[robot].positionAfter(start);
+    const int minimum = distance(origin, tasks.front().cell) + tail.front();
     int clear = start;
     for (auto& bot : bots)
     {
@@ -109,7 +110,7 @@ bool spaceTimeRoute(Plan& plan,
         open.emplace(eta, finish, v.moves, -v.time, int(nodes.size()));
         nodes.push_back(v);
     };
-    push({home, start, 0, -1, -1, {home, Wait}});
+    push({origin, start, 0, -1, -1, {origin, Wait}});
     while (!open.empty())
     {
         int index = std::get<4>(open.top());
